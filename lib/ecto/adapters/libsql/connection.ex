@@ -1459,13 +1459,12 @@ defmodule Ecto.Adapters.LibSql.Connection do
     ]
   end
 
-  # Fallback for expressions no clause above handles. It emits a placeholder that
-  # nothing binds to, so an unhandled expression produces a silently wrong result
-  # rather than an error: `where: s.count + 1 > 5` would become `WHERE (? > 5)` and
-  # match nothing. New expression types therefore need their own clause rather than
-  # being left to reach this one.
-  defp expr(_expr, _sources, _query) do
-    "?"
+  # Unsupported expressions raise: rendering them as a placeholder would bind
+  # the next parameter in their place and silently change the query.
+  defp expr(expr, _sources, query) do
+    raise Ecto.QueryError,
+      query: query,
+      message: "unsupported expression #{inspect(expr)}"
   end
 
   # Builds a SQLite time modifier such as '-14 days'. The count stays an expression
