@@ -1217,33 +1217,59 @@ defmodule Ecto.Adapters.LibSql.Connection do
     [expr(arg, sources, query) | " IS NULL"]
   end
 
+  # Ecto plans a negative literal as unary minus, so `ago(14, "day")` arrives as
+  # `{:datetime_add, _, [_, {:-, _, [14]}, "day"]}` once the query is cached.
+  defp expr({:-, _, [arg]}, sources, query) do
+    [?-, ?(, expr(arg, sources, query), ?)]
+  end
+
   defp expr({:not, _, [arg]}, sources, query) do
     ["NOT (", expr(arg, sources, query), ?)]
   end
 
   # Comparison operations
   defp expr({:==, _, [left, right]}, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
     [expr(left, sources, query), " = ", expr(right, sources, query)]
   end
 
   defp expr({:!=, _, [left, right]}, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
     [expr(left, sources, query), " != ", expr(right, sources, query)]
   end
 
   defp expr({:<, _, [left, right]}, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
     [expr(left, sources, query), " < ", expr(right, sources, query)]
   end
 
   defp expr({:>, _, [left, right]}, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
     [expr(left, sources, query), " > ", expr(right, sources, query)]
   end
 
   defp expr({:<=, _, [left, right]}, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
     [expr(left, sources, query), " <= ", expr(right, sources, query)]
   end
 
   defp expr({:>=, _, [left, right]}, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
     [expr(left, sources, query), " >= ", expr(right, sources, query)]
+  end
+
+  # Parenthesised so precedence survives nesting: `(s.count + 2) * 2` has to keep
+  # its grouping rather than being reassociated.
+  defp expr({op, _, [left, right]}, sources, query) when op in [:+, :-, :*, :/] do
+    [
+      ?(,
+      expr(left, sources, query),
+      ?\s,
+      Atom.to_string(op),
+      ?\s,
+      expr(right, sources, query),
+      ?)
+    ]
   end
 
   # Boolean logic
@@ -1384,10 +1410,107 @@ defmodule Ecto.Adapters.LibSql.Connection do
   defp expr(false, _sources, _query), do: "0"
   defp expr(nil, _sources, _query), do: "NULL"
 
-  # Default fallback for unsupported expressions
+  # `ago/2` and `from_now/2` lower to these.
+  #
+  # `datetime_encode/1` stores timestamps via `DateTime.to_iso8601/1`, so the cutoff
+  # is rendered the same way to compare correctly as text. The two formats agree to
+  # the second, so a value carrying sub-second precision can land on the wrong side
+  # of a bound when it ties the cutoff to that exact second - see issue #128.
+  defp expr({:datetime_add, _, [datetime, count, interval]}, sources, query) do
+    [
+      "strftime('%Y-%m-%dT%H:%M:%SZ', ",
+      expr(datetime, sources, query),
+      ", ",
+      interval_modifier(count, interval, sources, query),
+      ?)
+    ]
+  end
+
+  defp expr({:date_add, _, [date, count, interval]}, sources, query) do
+    [
+      "date(",
+      expr(date, sources, query),
+      ", ",
+      interval_modifier(count, interval, sources, query),
+      ?)
+    ]
+  end
+
+  # Fallback for expressions no clause above handles. It emits a placeholder that
+  # nothing binds to, so an unhandled expression produces a silently wrong result
+  # rather than an error: `where: s.count + 1 > 5` would become `WHERE (? > 5)` and
+  # match nothing. New expression types therefore need their own clause rather than
+  # being left to reach this one.
   defp expr(_expr, _sources, _query) do
     "?"
   end
+
+  # Builds a SQLite time modifier such as '-14 days'. The count stays an expression
+  # rather than being interpolated, so an interpolated `ago(^n, "day")` still binds
+  # as a parameter. SQLite has no week/millisecond/microsecond modifiers, so those
+  # are converted to ones it does have - it accepts a fractional count.
+  defp interval_modifier(count, interval, sources, query) do
+    value = expr(count, sources, query)
+
+    {amount, unit} =
+      case interval do
+        "week" -> {[?(, value, ") * 7"], "days"}
+        "millisecond" -> {[?(, value, ") / 1000.0"], "seconds"}
+        "microsecond" -> {[?(, value, ") / 1000000.0"], "seconds"}
+        unit when unit in ~w(year month day hour minute second) -> {value, unit <> "s"}
+        other -> raise ArgumentError, "unsupported interval for libSQL: #{inspect(other)}"
+      end
+
+    ["CAST(", amount, " AS TEXT) || ' ", unit, ?']
+  end
+
+  # SQLite's date and time functions work to millisecond precision - they round a
+  # microsecond input at parse time, so `strftime('%f', '...01.000900Z')` is
+  # `01.001`. A cutoff produced by datetime_add/date_add therefore cannot represent
+  # the microseconds a *_usec column stores, and a row landing inside the cutoff
+  # second compares on the wrong side of it. No SQLite date function avoids this,
+  # julianday/1 included, so the comparison is rejected rather than answered
+  # incorrectly. Second-precision columns are exact and unaffected. See issue #128.
+  @usec_datetime_types [:utc_datetime_usec, :naive_datetime_usec]
+
+  defp reject_unsupported_datetime_precision!(left, right, sources) do
+    if datetime_shift?(left) or datetime_shift?(right) do
+      Enum.each([left, right], fn side ->
+        type = field_type(side, sources)
+
+        if type in @usec_datetime_types do
+          raise ArgumentError, """
+          cannot compare a #{inspect(type)} column against ago/2 or from_now/2.
+
+          SQLite's date and time functions parse to millisecond precision, so the \
+          cutoff cannot carry the microseconds this column stores and rows inside \
+          the cutoff second would be filtered incorrectly.
+
+          Use :utc_datetime or :naive_datetime for columns compared this way, or \
+          compute the cutoff in Elixir and compare against it directly.
+          """
+        end
+      end)
+    end
+  end
+
+  defp datetime_shift?({op, _, _}) when op in [:datetime_add, :date_add], do: true
+  defp datetime_shift?(_other), do: false
+
+  defp field_type({{:., _, [{:&, _, [idx]}, field]}, _, []}, sources)
+       when is_atom(field) and is_tuple(sources) and tuple_size(sources) > idx do
+    case elem(sources, idx) do
+      {_source, _name, schema} when is_atom(schema) and not is_nil(schema) ->
+        if Code.ensure_loaded?(schema) and function_exported?(schema, :__schema__, 2) do
+          schema.__schema__(:type, field)
+        end
+
+      _other ->
+        nil
+    end
+  end
+
+  defp field_type(_expr, _sources), do: nil
 
   defp combination(%{combinations: []}, _as_prefix), do: []
 
