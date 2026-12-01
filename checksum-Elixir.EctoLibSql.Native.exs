@@ -1,8 +1,8 @@
 %{
-  "libecto_libsql-v0.10.0-nif-2.15-aarch64-apple-darwin.so.tar.gz" => "sha256:8cc1329013e5b7279e86e2917166990e554ca04e3f9108ac7f7433ec3b4dfa05",
-  "libecto_libsql-v0.10.0-nif-2.15-aarch64-unknown-linux-gnu.so.tar.gz" => "sha256:ea9fa90370406f37e16b7b2a9beaec00b81740aaac2fc4fc611626c970d650cd",
-  "libecto_libsql-v0.10.0-nif-2.15-aarch64-unknown-linux-musl.so.tar.gz" => "sha256:b20849da1e70571f21db9f640a3e4c0857f2e83640060d2983fd15cb583d2fa7",
-  "libecto_libsql-v0.10.0-nif-2.15-x86_64-apple-darwin.so.tar.gz" => "sha256:0cd16dd1c5ad4ad82407c98c45a8bcb3dd9749c80412794aaca7cc543c234a34",
-  "libecto_libsql-v0.10.0-nif-2.15-x86_64-unknown-linux-gnu.so.tar.gz" => "sha256:e64dc87fe297b1fc68a47814ea709312d7a6b144096ac2be03def3c966bcfe01",
-  "libecto_libsql-v0.10.0-nif-2.15-x86_64-unknown-linux-musl.so.tar.gz" => "sha256:10b6525ad3dc7f52e1c568ce5d10e863240b992559d1d9cf121e7a165e2d45d2",
+  "libecto_libsql-v0.10.0-nif-2.15-aarch64-apple-darwin.so.tar.gz" => "sha256:662cfc8e7f69edb8571c8eeaae6a6cc3a0b14b8739d280fba8508131c806dec6",
+  "libecto_libsql-v0.10.0-nif-2.15-aarch64-unknown-linux-gnu.so.tar.gz" => "sha256:94b294de0c86380893839aa03151832d47274b3e3e92341d1b7c8cf733c16ede",
+  "libecto_libsql-v0.10.0-nif-2.15-aarch64-unknown-linux-musl.so.tar.gz" => "sha256:2ad43e6ac85cbfdb79ef53557a08084d99f66a6965be5a06853b39859d597439",
+  "libecto_libsql-v0.10.0-nif-2.15-x86_64-apple-darwin.so.tar.gz" => "sha256:6b3061e16e277f21eb048c7780e4b8855e2711a7913d849335590389e503bfa1",
+  "libecto_libsql-v0.10.0-nif-2.15-x86_64-unknown-linux-gnu.so.tar.gz" => "sha256:fede8407f76212130473ccc8512a9db5a7ff50652dc201c9adc05f714c4b80a2",
+  "libecto_libsql-v0.10.0-nif-2.15-x86_64-unknown-linux-musl.so.tar.gz" => "sha256:126cbc4a11866338044e321e72a28339ecf1fe4c26906e4a6b517054ea833091",
 }
