@@ -91,6 +91,12 @@ defmodule EctoLibSql.EctoDatetimePrecisionTest do
         to_sql(from(e in Event, where: ago(14, "day") < e.at_usec))
       end
     end
+
+    test "a field wrapped in type/2 is rejected too" do
+      assert_raise ArgumentError, ~r/:utc_datetime_usec/, fn ->
+        to_sql(from(e in Event, where: type(e.at_usec, :utc_datetime_usec) > ago(14, "day")))
+      end
+    end
   end
 
   describe "second-precision columns still work" do
