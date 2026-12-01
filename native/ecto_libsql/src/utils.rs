@@ -218,20 +218,9 @@ pub async fn collect_rows<'a>(env: Env<'a>, mut rows: Rows) -> Result<Term<'a>, 
                 Ok(Value::Text(val)) => val.encode(env),
                 Ok(Value::Integer(val)) => val.encode(env),
                 Ok(Value::Real(val)) => val.encode(env),
-                Ok(Value::Blob(val)) => OwnedBinary::new(val.len())
-                    .ok_or_else(|| {
-                        let col_name = column_names
-                            .get(i)
-                            .unwrap_or(&"unknown".to_string())
-                            .clone();
-                        rustler::Error::Term(Box::new(format!(
-                            "Failed to allocate binary for column '{col_name}' (index {i})"
-                        )))
-                    })
-                    .map(|mut owned| {
-                        owned.as_mut_slice().copy_from_slice(&val);
-                        Binary::from_owned(owned, env).encode(env)
-                    })?,
+                Ok(Value::Blob(val)) => {
+                    Binary::from_owned(OwnedBinary::from_slice(&val), env).encode(env)
+                }
                 Ok(Value::Null) => nil().encode(env),
                 Err(err) => {
                     let col_name = column_names
