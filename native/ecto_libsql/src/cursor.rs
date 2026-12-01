@@ -324,9 +324,16 @@ pub fn fetch_cursor<'a>(
                     Value::Text(s) => Ok(s.encode(env)),
                     Value::Integer(i) => Ok(i.encode(env)),
                     Value::Real(f) => Ok(f.encode(env)),
-                    Value::Blob(b) => {
-                        Ok(Binary::from_owned(OwnedBinary::from_slice(b), env).encode(env))
-                    }
+                    Value::Blob(b) => OwnedBinary::new(b.len())
+                        .ok_or_else(|| {
+                            rustler::Error::Term(Box::new(
+                                "Failed to allocate binary for blob data",
+                            ))
+                        })
+                        .map(|mut owned| {
+                            owned.as_mut_slice().copy_from_slice(b);
+                            Binary::from_owned(owned, env).encode(env)
+                        }),
                     Value::Null => Ok(rustler::types::atom::nil().encode(env)),
                 })
                 .collect();
