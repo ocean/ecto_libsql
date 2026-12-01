@@ -100,6 +100,11 @@ ignore = [
     # network attacker to steer later handshakes away from the hybrid post-quantum group
     # Fix available in >=0.23.46 but libsql pins rustls 0.22.x via hyper-rustls 0.25 - waiting for upstream update
     { id = "RUSTSEC-2026-0349", reason = "Transitive dependency of libsql via hyper-rustls 0.25, waiting for upstream update" },
+    # rustls-webpki 0.102.x may accept distrusted intermediates during certificate verification
+    # Fix available in >=0.103.16 but libsql pins rustls 0.22.x which requires 0.102.x - waiting for upstream update
+    { id = "RUSTSEC-2026-0382", reason = "Transitive dependency of libsql via rustls 0.22, waiting for upstream update" },
+    # chrono is unmaintained with no replacement release; libsql depends on it directly, so it cannot be swapped here
+    { id = "RUSTSEC-2026-0543", reason = "Unmaintained notice for a direct dependency of libsql, waiting for upstream update" },
 ]
 # If this is true, then cargo deny will use the git executable to fetch advisory database.
 # If this is false, then it uses a built-in git library.
