@@ -162,7 +162,7 @@ Named constraints (`ON CONFLICT ON CONSTRAINT name`) are not supported.
 {:ok, _, state} = EctoLibSql.handle_commit([], state)
 ```
 
-Under Ecto, a `Repo.transaction/1` nested inside another one creates a savepoint, so code that uses transactions also runs under `Ecto.Adapters.SQL.Sandbox`.
+Under Ecto, a `Repo.transaction/1` nested inside another one joins the outer transaction, so a rollback or exception in the inner call rolls back the outer one too. Use the savepoint functions above for partial rollback. `Ecto.Adapters.SQL.Sandbox` is the exception: it runs each test inside its own transaction and opens application transactions as savepoints, so code that uses transactions works in sandboxed tests.
 
 ### Named Parameters
 
@@ -602,7 +602,7 @@ The following Ecto query features do not work due to SQLite limitations:
 |---------|------------|
 | `selected_as()` with GROUP BY | SQLite doesn't support column aliases in GROUP BY |
 | `fragment(literal(...))` / `fragment(identifier(...))` | Not supported in SQLite fragments |
-| `ago/2`, `from_now/2`, `datetime_add/3`, `date_add/3` against `:*_usec` columns | Raises `ArgumentError`: SQLite's date functions stop at millisecond precision. Compute the cutoff in Elixir and bind it, e.g. `where: t.inserted_at > ^DateTime.add(DateTime.utc_now(), -14, :day)` |
+| `ago/2`, `from_now/2`, `datetime_add/3`, `date_add/3` against `:*_usec` columns | SQLite's date functions stop at millisecond precision. On a schema field this raises `ArgumentError`; a schemaless query (`from "table"`) has no column type to check, so it runs and can return wrong rows within the cutoff second. Compute the cutoff in Elixir and bind it, e.g. `where: t.inserted_at > ^DateTime.add(DateTime.utc_now(), -14, :day)` |
 | `{:array, _}` type | Not supported - use JSON or separate tables |
 | Mixed arithmetic (string + float) | SQLite returns TEXT instead of coercing to REAL |
 | Case-insensitive text comparison | TEXT is case-sensitive by default - use `COLLATE NOCASE` |

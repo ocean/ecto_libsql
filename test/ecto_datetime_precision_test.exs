@@ -125,6 +125,20 @@ defmodule EctoLibSql.EctoDatetimePrecisionTest do
 
       assert names == ["recent"]
     end
+
+    test "naive_datetime matches a cutoff that falls on the same second" do
+      # A naive value is stored without a trailing Z, so the cutoff must be too.
+      at = ~N[2026-12-01 10:00:00]
+      TestRepo.insert!(%Event{name: "edge", at_naive: at})
+
+      for query <- [
+            from(e in Event, where: e.at_naive >= datetime_add(^at, 0, "day"), select: e.name),
+            from(e in Event, where: e.at_naive == datetime_add(^at, 0, "day"), select: e.name),
+            from(e in Event, where: datetime_add(^at, 0, "day") <= e.at_naive, select: e.name)
+          ] do
+        assert TestRepo.all(query) == ["edge"]
+      end
+    end
   end
 
   describe "the guard is scoped to shifted datetimes" do
