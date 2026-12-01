@@ -162,6 +162,8 @@ Named constraints (`ON CONFLICT ON CONSTRAINT name`) are not supported.
 {:ok, _, state} = EctoLibSql.handle_commit([], state)
 ```
 
+Under Ecto, a `Repo.transaction/1` nested inside another one creates a savepoint, so code that uses transactions also runs under `Ecto.Adapters.SQL.Sandbox`.
+
 ### Named Parameters
 
 SQLite supports three named parameter syntaxes. Pass a map instead of a list:
@@ -599,12 +601,12 @@ The following Ecto query features do not work due to SQLite limitations:
 | Feature | Limitation |
 |---------|------------|
 | `selected_as()` with GROUP BY | SQLite doesn't support column aliases in GROUP BY |
-| `exists()` with `parent_as()` | Complex nested query correlation unsupported |
 | `fragment(literal(...))` / `fragment(identifier(...))` | Not supported in SQLite fragments |
-| `ago(N, unit)` | Does not work with TEXT-based timestamps |
+| `ago/2`, `from_now/2`, `datetime_add/3`, `date_add/3` against `:*_usec` columns | Raises `ArgumentError`: SQLite's date functions stop at millisecond precision. Compute the cutoff in Elixir and bind it, e.g. `where: t.inserted_at > ^DateTime.add(DateTime.utc_now(), -14, :day)` |
 | `{:array, _}` type | Not supported - use JSON or separate tables |
 | Mixed arithmetic (string + float) | SQLite returns TEXT instead of coercing to REAL |
 | Case-insensitive text comparison | TEXT is case-sensitive by default - use `COLLATE NOCASE` |
+| Other expressions the adapter cannot translate | Raise `Ecto.QueryError` at query time instead of generating wrong SQL |
 
 **Compatibility summary: ~74% of Ecto features pass (31/42 tests). All failures are SQLite limitations, not adapter bugs.**
 
