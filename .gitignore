@@ -46,6 +46,10 @@ TEST_COVERAGE_ISSUES_CREATED.md
 # SQLite database files.
 *.db
 
+# Leftovers from the old beads issue tracker in existing clones.
+/.beads/
+.dolt/
+
 # Local exploration/testing artifacts (git-ignored).
 /.artifacts/
 .kata.local.toml

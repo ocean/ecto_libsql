@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`type/2`-Wrapped Microsecond Columns Bypassed the `ago/2` Guard** - `type(t.inserted_at, :utc_datetime_usec) > ago(14, "day")` compared the column against a millisecond-precision cutoff instead of raising `ArgumentError` like the unwrapped form. The guard now looks through `type/2` to the underlying field.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added
