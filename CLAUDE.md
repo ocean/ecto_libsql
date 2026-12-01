@@ -23,13 +23,12 @@
 
 **MANDATORY WORKFLOW - work is NOT complete until `git commit` succeeds:**
 
-1. **File issues for remaining work** - create Beads issues for anything needing follow-up
+1. **File issues for remaining work** - create kata issues for anything needing follow-up
 2. **Run quality gates** (if code changed) - tests, linters, builds
 3. **Update issue status** - close finished work, update in-progress items
 4. **COMMIT**:
    ```bash
    git commit -m "Your commit message"
-   bd sync
    ```
 5. **Clean up** - clear stashes, prune remote branches
 6. **Verify** - all changes committed
@@ -181,41 +180,20 @@ git commit -m "feat: descriptive message"
 
 ---
 
-## Issue Tracking with Beads
+## Issue Tracking with kata
 
-This project uses **Beads** (`bd` command) for issue tracking across sessions. Beads persists work context in `.beads/issues.jsonl`.
+This project tracks work in **kata** (project `ecto_libsql`, bound by `.kata.toml`). The agent workflow is in the managed KATA block at the end of this file; `kata quickstart --format contract` has the full contract.
 
 ```bash
-# Finding work
-bd ready                           # Show issues ready to work (no blockers)
-bd list --status=open              # All open issues
-bd show <id>                       # Detailed issue view with dependencies
-
-# Creating & updating (priority: 0-4, NOT "high"/"low")
-bd create --title="..." --description="..." --type=task|bug|feature --priority=2
-bd update <id> --status=in_progress
-bd close <id>                      # Or: bd close <id1> <id2> ...
-
-# Dependencies
-bd dep add <issue> <depends-on>    # Add dependency
-bd blocked                         # Show all blocked issues
-
-# Sync & health
-bd sync --from-main                # Pull beads updates from main
-bd stats                           # Project statistics
-bd doctor                          # Check for issues
-bd prime                           # Session recovery after compaction
+kata ready --agent                         # Open issues ready to work on
+kata list --agent                          # All open issues
+kata show <ref> --agent                    # Issue with comments
+kata search "<words>" --agent              # Look for an existing issue before creating one
+kata create "<title>" --body "<what and why>" --priority 2 --label bug --idempotency-key <key> --agent
+kata close <ref> --done -m "<what changed and how it was verified>" --test "<command>" --agent
 ```
 
-**Typical workflow:**
-```bash
-bd ready
-bd show <id> && bd update <id> --status=in_progress
-# ... do work ...
-bd close <id1> <id2> ...
-bd sync --from-main
-git add . && git commit -m "..."
-```
+Priorities run 0-4 (0 = highest). Issue type goes in a label: `bug`, `feature` or `task`.
 
 ---
 
@@ -492,3 +470,59 @@ if entry.conn_id != conn_id {
 ---
 
 **Last Updated**: 2026-02-26 | **License**: Apache 2.0 | **Repository**: https://github.com/ocean/ecto_libsql
+
+<!-- BEGIN KATA (managed by `kata init --with-agents`) -->
+Use kata for requested changes, not questions, explanations, or reviews that
+change nothing.
+
+Before a change, search for an issue:
+
+    kata search "<one or two distinctive words>" --agent
+
+Search matches every word. Reuse an open issue, or create one:
+
+    kata create "<title>" --body "<what and why>" --idempotency-key <key> --agent
+
+Labels p0 through p4 and labels starting with priority: are rejected; use --priority.
+
+If create reports a look-alike, reuse it unless the work differs (--force-new).
+Link related work with --related <ref>, or its parent with --parent <ref>.
+
+Claim before you work:
+
+    kata claim <ref> --if-unowned --ttl 2h --agent
+
+Renew before expiry by claiming again with --ttl, without --if-unowned.
+When asked only to record something, create the issue and stop.
+
+Comment only with findings a later reader needs. Pass the text through a
+quoted heredoc so the shell leaves backticks and $ alone; replies such as
+--reply c:<id> take --body-stdin too:
+
+    kata comment <ref> --body-stdin --agent <<-'EOF'
+	<finding>
+	EOF
+
+Correct your own comment with kata comment edit <ref> <comment-uid>. Keep
+live status in work.attention_msg and an open PR's URL in work.pr_url:
+
+    kata meta set <ref> work.attention_msg "<what remains>"
+    kata meta set <ref> work.pr_url <url>
+
+A PR that is open and not merged is unfinished. If you stop before the work is
+done, leave the issue open, update work.attention and work.attention_msg, and
+run kata label add <ref> needs-review.
+
+Close a done issue that has a PR with --pr <url>; otherwise --commit <sha> or
+--test "<command>" is valid evidence.
+
+Close verified work with a message of 40+ characters and evidence.
+For work without a PR:
+
+    kata close <ref> --done --message "<what changed and how you verified it>" --test "<command>" --agent
+
+Never run kata delete or kata purge unless the user asks for that exact action.
+
+For subagents, inboxes, attention signals, scheduling, and relationship rules,
+run kata quickstart.
+<!-- END KATA -->

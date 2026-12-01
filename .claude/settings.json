@@ -1,5 +1,29 @@
 {
   "enabledPlugins": {
     "rust-analyzer-lsp@claude-plugins-official": true
+  },
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "kata attention-hook end",
+            "type": "command"
+          }
+        ],
+        "matcher": "logout|prompt_input_exit|bypass_permissions_disabled|other"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "kata attention-hook start",
+            "type": "command"
+          }
+        ],
+        "matcher": "startup|resume|clear"
+      }
+    ]
   }
 }

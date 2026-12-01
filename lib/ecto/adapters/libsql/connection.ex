@@ -672,6 +672,15 @@ defmodule Ecto.Adapters.LibSql.Connection do
   defp quote_table(nil, name), do: quote_name(name)
   defp quote_table(prefix, name), do: quote_name(prefix) <> "." <> quote_name(name)
 
+  # Index and sources of the query named `as`, looked up through the parents
+  # of a subquery.
+  defp get_parent_sources_ix(query, as) do
+    case query.aliases[@parent_as] do
+      {%{aliases: %{^as => ix}}, sources} -> {ix, sources}
+      {%{} = parent, _sources} -> get_parent_sources_ix(parent, as)
+    end
+  end
+
   defp quote_name(name) when is_atom(name), do: quote_name(Atom.to_string(name))
 
   defp quote_name(name) do
@@ -1193,6 +1202,15 @@ defmodule Ecto.Adapters.LibSql.Connection do
     [name, ?. | quote_name(field)]
   end
 
+  # Field of a parent query named with `as:`, in a correlated subquery:
+  # parent_as(:user).id -> s0.id
+  defp expr({{:., _, [{:parent_as, _, [as]}, field]}, _, []}, _sources, query)
+       when is_atom(field) or is_binary(field) do
+    {ix, sources} = get_parent_sources_ix(query, as)
+    {_, name, _} = elem(sources, ix)
+    [name, ?. | quote_name(field)]
+  end
+
   # Table reference: &0 -> s0
   defp expr({:&, _, [idx]}, sources, _query) do
     {_, name} = get_source(nil, sources, idx)
@@ -1385,6 +1403,11 @@ defmodule Ecto.Adapters.LibSql.Connection do
     expr(value, sources, query)
   end
 
+  # EXISTS subquery: exists(subquery) -> exists(SELECT ...)
+  defp expr({:exists, _, [subquery]}, sources, query) do
+    ["exists", expr(subquery, sources, query)]
+  end
+
   # SubQuery expression - generates inline SQL subquery
   defp expr(%Ecto.SubQuery{query: query}, sources, parent_query) do
     combinations =
@@ -1436,13 +1459,12 @@ defmodule Ecto.Adapters.LibSql.Connection do
     ]
   end
 
-  # Fallback for expressions no clause above handles. It emits a placeholder that
-  # nothing binds to, so an unhandled expression produces a silently wrong result
-  # rather than an error: `where: s.count + 1 > 5` would become `WHERE (? > 5)` and
-  # match nothing. New expression types therefore need their own clause rather than
-  # being left to reach this one.
-  defp expr(_expr, _sources, _query) do
-    "?"
+  # Unsupported expressions raise: rendering them as a placeholder would bind
+  # the next parameter in their place and silently change the query.
+  defp expr(expr, _sources, query) do
+    raise Ecto.QueryError,
+      query: query,
+      message: "unsupported expression #{inspect(expr)}"
   end
 
   # Builds a SQLite time modifier such as '-14 days'. The count stays an expression
