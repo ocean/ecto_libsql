@@ -1532,6 +1532,9 @@ defmodule Ecto.Adapters.LibSql.Connection do
     end
   end
 
+  # `type(field, ...)` wraps the field, but the stored value keeps the column's shape.
+  defp field_type(%Ecto.Query.Tagged{value: value}, sources), do: field_type(value, sources)
+
   defp field_type(_expr, _sources), do: nil
 
   defp combination(%{combinations: []}, _as_prefix), do: []
