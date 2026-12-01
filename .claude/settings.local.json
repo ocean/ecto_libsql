@@ -43,7 +43,6 @@
       "Bash(mix sobelow:*)",
       "Bash(git stash:*)",
       "Bash(git --no-pager log:*)",
-      "Bash(bd:*)",
       "Bash(git checkout:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
@@ -71,29 +70,5 @@
   },
   "autoMemoryEnabled": true,
   "enableAllProjectMcpServers": true,
-  "enabledMcpjsonServers": [],
-  "hooks": {
-    "PreCompact": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bd prime"
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bd prime"
-          }
-        ]
-      }
-    ]
-  }
+  "enabledMcpjsonServers": []
 }
