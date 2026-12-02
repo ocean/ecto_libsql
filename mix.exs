@@ -81,7 +81,7 @@ defmodule EctoLibSql.MixProject do
   defp docs do
     [
       main: "EctoLibSql",
-      source_ref: "v#{@version}",
+      source_ref: @version,
       source_url: @source_url,
       extras: ["README.md", "CHANGELOG.md", "USAGE.md", "ECTO_MIGRATION_GUIDE.md", "SECURITY.md"],
       groups_for_modules: [

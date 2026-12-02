@@ -1246,35 +1246,23 @@ defmodule Ecto.Adapters.LibSql.Connection do
   end
 
   # Comparison operations
-  defp expr({:==, _, [left, right]}, sources, query) do
-    reject_unsupported_datetime_precision!(left, right, sources)
-    [expr(left, sources, query), " = ", expr(right, sources, query)]
-  end
+  defp expr({:==, _, [left, right]}, sources, query),
+    do: comparison(left, " = ", right, sources, query)
 
-  defp expr({:!=, _, [left, right]}, sources, query) do
-    reject_unsupported_datetime_precision!(left, right, sources)
-    [expr(left, sources, query), " != ", expr(right, sources, query)]
-  end
+  defp expr({:!=, _, [left, right]}, sources, query),
+    do: comparison(left, " != ", right, sources, query)
 
-  defp expr({:<, _, [left, right]}, sources, query) do
-    reject_unsupported_datetime_precision!(left, right, sources)
-    [expr(left, sources, query), " < ", expr(right, sources, query)]
-  end
+  defp expr({:<, _, [left, right]}, sources, query),
+    do: comparison(left, " < ", right, sources, query)
 
-  defp expr({:>, _, [left, right]}, sources, query) do
-    reject_unsupported_datetime_precision!(left, right, sources)
-    [expr(left, sources, query), " > ", expr(right, sources, query)]
-  end
+  defp expr({:>, _, [left, right]}, sources, query),
+    do: comparison(left, " > ", right, sources, query)
 
-  defp expr({:<=, _, [left, right]}, sources, query) do
-    reject_unsupported_datetime_precision!(left, right, sources)
-    [expr(left, sources, query), " <= ", expr(right, sources, query)]
-  end
+  defp expr({:<=, _, [left, right]}, sources, query),
+    do: comparison(left, " <= ", right, sources, query)
 
-  defp expr({:>=, _, [left, right]}, sources, query) do
-    reject_unsupported_datetime_precision!(left, right, sources)
-    [expr(left, sources, query), " >= ", expr(right, sources, query)]
-  end
+  defp expr({:>=, _, [left, right]}, sources, query),
+    do: comparison(left, " >= ", right, sources, query)
 
   # Parenthesised so precedence survives nesting: `(s.count + 2) * 2` has to keep
   # its grouping rather than being reassociated.
@@ -1439,15 +1427,8 @@ defmodule Ecto.Adapters.LibSql.Connection do
   # is rendered the same way to compare correctly as text. The two formats agree to
   # the second, so a value carrying sub-second precision can land on the wrong side
   # of a bound when it ties the cutoff to that exact second - see issue #128.
-  defp expr({:datetime_add, _, [datetime, count, interval]}, sources, query) do
-    [
-      "strftime('%Y-%m-%dT%H:%M:%SZ', ",
-      expr(datetime, sources, query),
-      ", ",
-      interval_modifier(count, interval, sources, query),
-      ?)
-    ]
-  end
+  defp expr({:datetime_add, _, [datetime, count, interval]}, sources, query),
+    do: datetime_add("%Y-%m-%dT%H:%M:%SZ", datetime, count, interval, sources, query)
 
   defp expr({:date_add, _, [date, count, interval]}, sources, query) do
     [
@@ -1466,6 +1447,42 @@ defmodule Ecto.Adapters.LibSql.Connection do
       query: query,
       message: "unsupported expression #{inspect(expr)}"
   end
+
+  defp datetime_add(format, datetime, count, interval, sources, query) do
+    [
+      "strftime('",
+      format,
+      "', ",
+      expr(datetime, sources, query),
+      ", ",
+      interval_modifier(count, interval, sources, query),
+      ?)
+    ]
+  end
+
+  defp comparison(left, operator, right, sources, query) do
+    reject_unsupported_datetime_precision!(left, right, sources)
+
+    [
+      comparison_side(left, right, sources, query),
+      operator,
+      comparison_side(right, left, sources, query)
+    ]
+  end
+
+  # `datetime_encode/1` stores a naive datetime without the trailing Z, so a cutoff
+  # compared against one drops it too. Otherwise a value on the cutoff second sorts
+  # before it as text and `>=` and `==` miss the row.
+  defp comparison_side({:datetime_add, _, [datetime, count, interval]}, other, sources, query) do
+    format =
+      if field_type(other, sources) == :naive_datetime,
+        do: "%Y-%m-%dT%H:%M:%S",
+        else: "%Y-%m-%dT%H:%M:%SZ"
+
+    datetime_add(format, datetime, count, interval, sources, query)
+  end
+
+  defp comparison_side(side, _other, sources, query), do: expr(side, sources, query)
 
   # Builds a SQLite time modifier such as '-14 days'. The count stays an expression
   # rather than being interpolated, so an interpolated `ago(^n, "day")` still binds
