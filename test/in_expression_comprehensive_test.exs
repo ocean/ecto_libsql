@@ -35,7 +35,8 @@ defmodule EctoLibSql.InExpressionComprehensiveTest do
       database: @test_db
     )
 
-    {:ok, _} = EctoLibSql.Integration.TestRepo.start_link()
+    # Supervised so ExUnit stops the shared repo before the next module starts it.
+    start_supervised!(EctoLibSql.Integration.TestRepo)
 
     # Create test tables
     Ecto.Adapters.SQL.query!(TestRepo, """
