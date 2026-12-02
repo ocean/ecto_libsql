@@ -28,3 +28,6 @@ rustler::init!("Elixir.EctoLibSql.Native");
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, target_os = "linux"))]
+mod enif_stubs;

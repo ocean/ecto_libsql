@@ -7,6 +7,10 @@
 use ecto_libsql::should_use_query;
 use libfuzzer_sys::fuzz_target;
 
+#[cfg(target_os = "linux")]
+#[path = "../../src/enif_stubs.rs"]
+mod enif_stubs;
+
 fuzz_target!(|data: &[u8]| {
     // Convert bytes to string (if valid UTF-8)
     if let Ok(sql) = std::str::from_utf8(data) {

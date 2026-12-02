@@ -325,6 +325,7 @@ pub fn fetch_cursor<'a>(
                     Value::Integer(i) => Ok(i.encode(env)),
                     Value::Real(f) => Ok(f.encode(env)),
                     Value::Blob(b) => {
+                        // Infallible since rustler 0.39: out of memory aborts, as every other allocation here does.
                         Ok(Binary::from_owned(OwnedBinary::from_slice(b), env).encode(env))
                     }
                     Value::Null => Ok(rustler::types::atom::nil().encode(env)),

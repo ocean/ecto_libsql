@@ -219,6 +219,7 @@ pub async fn collect_rows<'a>(env: Env<'a>, mut rows: Rows) -> Result<Term<'a>, 
                 Ok(Value::Integer(val)) => val.encode(env),
                 Ok(Value::Real(val)) => val.encode(env),
                 Ok(Value::Blob(val)) => {
+                    // Infallible since rustler 0.39: out of memory aborts, as every other allocation here does.
                     Binary::from_owned(OwnedBinary::from_slice(&val), env).encode(env)
                 }
                 Ok(Value::Null) => nil().encode(env),

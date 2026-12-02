@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **rustler 0.38 -> 0.39** - Blob values are copied with `OwnedBinary::from_slice`, since allocation can no longer fail. On Linux, rustler 0.39 links the `enif_*` functions directly, so the Rust test and fuzz binaries now leave them unresolved through a `build.rs` linker flag; the NIF itself is unchanged.
+- **rustler 0.38 -> 0.39** - Blob values are copied with `OwnedBinary::from_slice`. rustler 0.39 makes binary allocation infallible, so running out of memory while copying a blob now aborts the node, as every other allocation in the NIF already did, rather than returning an error. On Linux, rustler 0.39 links the `enif_*` functions directly, so the Rust test and fuzz binaries define stubs for them; the NIF itself is unchanged.
 
 ## [0.10.0] - 2026-12-01
 
