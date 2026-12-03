@@ -8,6 +8,10 @@ use arbitrary::Arbitrary;
 use ecto_libsql::{detect_query_type, should_use_query};
 use libfuzzer_sys::fuzz_target;
 
+#[cfg(target_os = "linux")]
+#[path = "../../src/enif_stubs.rs"]
+mod enif_stubs;
+
 /// SQL-like input for fuzzing
 #[derive(Debug, Arbitrary)]
 struct SqlInput<'a> {
